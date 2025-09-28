@@ -1,0 +1,64 @@
+@page "/login"
+@inject HttpClient Http
+@inject NavigationManager Navigation
+@inject FrontEnd.Data.AuthState AuthState
+@using FrontEnd.Data
+
+<h3>Login</h3>
+
+<div>
+    <label>Email:</label>
+    <input @bind="Email" />
+</div>
+<div>
+    <label>Password:</label>
+    <input type="password" @bind="Password" />
+</div>
+<button @onclick="LoginUser">Login</button>
+
+@if (!string.IsNullOrEmpty(ErrorMessage))
+{
+    <p style="color:red">@ErrorMessage</p>
+}
+
+@code {
+    private string Email { get; set; } = string.Empty;
+    private string Password { get; set; } = string.Empty;
+    private string ErrorMessage { get; set; } = string.Empty;
+
+    private async Task LoginUser()
+    {
+        var loginData = new { Email, Password };
+        var response = await Http.PostAsJsonAsync("/api/Auth/Login", loginData);
+        if (response.IsSuccessStatusCode)
+        {
+            var user = await response.Content.ReadFromJsonAsync<UserInfo>();
+            if (user != null)
+            {
+                AuthState.SetUser(user);
+                // Redirect based on role
+                switch (user.Role)
+                {
+                    case "Admin":
+                        Navigation.NavigateTo("/admin");
+                        break;
+                    case "Coordinator":
+                        Navigation.NavigateTo("/coordinator");
+                        break;
+                    case "Engineer":
+                        Navigation.NavigateTo("/engineer");
+                        break;
+                    default:
+                        ErrorMessage = "Unknown role.";
+                        break;
+                }
+            }
+        }
+        else
+        {
+            ErrorMessage = "Invalid email or password.";
+        }
+    }
+
+    // Use FrontEnd.Data.UserInfo instead of local class
+}

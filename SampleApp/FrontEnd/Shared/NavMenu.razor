@@ -10,12 +10,37 @@
 <div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
     <nav class="flex-column">
         <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+            <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">
                 <span class="oi oi-home" aria-hidden="true"></span> Home
             </NavLink>
         </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="/login">
+                    <span class="oi oi-account-login" aria-hidden="true"></span> Login
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <button class="nav-link btn btn-link" @onclick="Logout">Logout</button>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="/admin">
+                    <span class="oi oi-people" aria-hidden="true"></span> Admin Dashboard
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="/coordinator">
+                    <span class="oi oi-briefcase" aria-hidden="true"></span> Coordinator Dashboard
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="/engineer">
+                    <span class="oi oi-wrench" aria-hidden="true"></span> Engineer Dashboard
+                </NavLink>
+            </div>
     </nav>
 </div>
+
+@inject FrontEnd.Data.AuthState AuthState
 
 @code {
     private bool collapseNavMenu = true;
@@ -26,4 +51,14 @@
     {
         collapseNavMenu = !collapseNavMenu;
     }
+
+    private void Logout()
+    {
+        AuthState.Logout();
+        // Optionally, navigate to login page
+        NavigationManager.NavigateTo("/login");
+    }
+
+    [Inject]
+    private NavigationManager NavigationManager { get; set; } = default!;
 }

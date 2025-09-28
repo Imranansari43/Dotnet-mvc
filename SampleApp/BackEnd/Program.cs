@@ -1,7 +1,11 @@
 using Microsoft.AspNetCore.OpenApi;
 using Scalar.AspNetCore;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Add controllers for API endpoints
+builder.Services.AddControllers();
 
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
@@ -16,6 +20,10 @@ builder.Services.AddOpenApi(options =>
     });
 });
 
+// Register AppDbContext with PostgreSQL
+builder.Services.AddDbContext<BackEnd.Models.AppDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -27,28 +35,24 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+// Map controller routes (e.g., /api/Users)
+app.MapControllers();
 
-app.MapGet("/weatherforecast", () =>
+// ...existing code for battery management endpoints...
+
+
+// Quick connectivity test endpoint for Supabase/PostgreSQL
+app.MapGet("/dbtest", async (BackEnd.Models.AppDbContext db) =>
 {
-    var forecast = Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
+    try
+    {
+        var userCount = await db.Users.CountAsync();
+        return Results.Ok($"Database connectivity OK. User count: {userCount}");
+    }
+    catch (Exception ex)
+    {
+        return Results.Problem($"Database connectivity failed: {ex.Message}");
+    }
+});
 
 app.Run();
-
-internal record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}

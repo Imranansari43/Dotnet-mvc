@@ -1,0 +1,147 @@
+@page "/admin"
+@inject HttpClient Http
+@inject FrontEnd.Data.AuthState AuthState
+
+<h3>Admin Dashboard</h3>
+<p>Manage coordinators and service engineers. View system activity and reports.</p>
+
+<h4>Add New User</h4>
+<div>
+	<input @bind="newName" placeholder="Name" />
+	<input @bind="newRole" placeholder="Role (Admin/Coordinator/Engineer)" />
+	<input @bind="newDistrict" placeholder="District" />
+	<input @bind="newEmail" placeholder="Email" />
+	<input @bind="newMobile" placeholder="Mobile" />
+	<input @bind="newPassword" placeholder="Password" type="password" />
+	<button @onclick="AddUser">Add User</button>
+</div>
+@if (!string.IsNullOrEmpty(message))
+{
+	<p style="color:green">@message</p>
+}
+
+@if (!AuthState.IsAuthenticated || AuthState.Role != "Admin")
+{
+	<h3>Access Denied</h3>
+	<p>You do not have permission to view this page.</p>
+}
+else
+{
+	<h3>Admin Dashboard</h3>
+	<p>Manage coordinators and service engineers. View system activity and reports.</p>
+
+	<h4>Add New User</h4>
+	<div>
+		<input @bind="newName" placeholder="Name" />
+		<input @bind="newRole" placeholder="Role (Admin/Coordinator/Engineer)" />
+		<input @bind="newDistrict" placeholder="District" />
+		<input @bind="newEmail" placeholder="Email" />
+		<input @bind="newMobile" placeholder="Mobile" />
+		<input @bind="newPassword" placeholder="Password" type="password" />
+		<button @onclick="AddUser">Add User</button>
+	</div>
+	@if (!string.IsNullOrEmpty(message))
+	{
+		<p style="color:green">@message</p>
+	}
+
+	<table class="table">
+		<thead>
+			<tr>
+				<th>UserID</th>
+				<th>Name</th>
+				<th>Role</th>
+				<th>District</th>
+				<th>Email</th>
+				<th>Mobile</th>
+				<th>Status</th>
+				<th></th>
+			</tr>
+		</thead>
+		<tbody>
+			@if (users != null)
+			{
+				foreach (var user in users)
+				{
+					<tr>
+						<td>@user.UserID</td>
+						<td>@user.Name</td>
+						<td>@user.Role</td>
+						<td>@user.District</td>
+						<td>@user.Email</td>
+						<td>@user.Mobile</td>
+						<td>@user.Status</td>
+						<td>
+							<button @onclick="() => DeactivateUser(user.UserID)">Deactivate</button>
+						</td>
+					</tr>
+				}
+			}
+		</tbody>
+	</table>
+}
+
+@code {
+	private List<UserInfo>? users;
+	private string newName = "";
+	private string newRole = "";
+	private string newDistrict = "";
+	private string newEmail = "";
+	private string newMobile = "";
+	private string newPassword = "";
+	private string message = "";
+
+	protected override async Task OnInitializedAsync()
+	{
+		users = await Http.GetFromJsonAsync<List<UserInfo>>("/api/Users");
+	}
+
+	private async Task AddUser()
+	{
+		var user = new UserInfo
+		{
+			Name = newName,
+			Role = newRole,
+			District = newDistrict,
+			Email = newEmail,
+			Mobile = newMobile,
+			PasswordHash = newPassword, // Should be hashed in backend
+			Status = "Active"
+		};
+		var response = await Http.PostAsJsonAsync("/api/Users", user);
+		if (response.IsSuccessStatusCode)
+		{
+			message = "User added successfully.";
+			users = await Http.GetFromJsonAsync<List<UserInfo>>("/api/Users");
+			newName = newRole = newDistrict = newEmail = newMobile = newPassword = "";
+		}
+		else
+		{
+			message = "Failed to add user.";
+		}
+	}
+
+	private async Task DeactivateUser(int userId)
+	{
+		var user = users?.FirstOrDefault(u => u.UserID == userId);
+		if (user != null)
+		{
+			user.Status = "Inactive";
+			await Http.PutAsJsonAsync($"/api/Users/{user.UserID}", user);
+			message = "User deactivated.";
+			users = await Http.GetFromJsonAsync<List<UserInfo>>("/api/Users");
+		}
+	}
+
+	public class UserInfo
+	{
+		public int UserID { get; set; }
+		public string? Name { get; set; }
+		public string? Role { get; set; }
+		public string? District { get; set; }
+		public string? Email { get; set; }
+		public string? Mobile { get; set; }
+		public string? PasswordHash { get; set; }
+		public string? Status { get; set; }
+	}
+}

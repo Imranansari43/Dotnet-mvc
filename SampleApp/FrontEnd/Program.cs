@@ -4,14 +4,14 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorPages();
 builder.Services.AddServerSideBlazor();
-
-builder.Services.AddHttpClient<WeatherForecastClient>(c =>
+builder.Services.AddSingleton<AuthState>();
+builder.Services.AddScoped<System.Net.Http.HttpClient>(sp =>
 {
-    var url = builder.Configuration["WEATHER_URL"] 
-        ?? throw new InvalidOperationException("WEATHER_URL is not set");
-
-    c.BaseAddress = new(url);
+    var navigationManager = sp.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>();
+    return new System.Net.Http.HttpClient { BaseAddress = new Uri(navigationManager.BaseUri) };
 });
+
+// ...existing code for battery management only...
 
 var app = builder.Build();
 

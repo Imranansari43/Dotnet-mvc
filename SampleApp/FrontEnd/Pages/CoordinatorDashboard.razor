@@ -1,0 +1,116 @@
+@page "/coordinator"
+@inject HttpClient Http
+@inject FrontEnd.Data.AuthState AuthState
+
+@if (!AuthState.IsAuthenticated || AuthState.Role != "Coordinator")
+{
+	<h3>Access Denied</h3>
+	<p>You do not have permission to view this page.</p>
+}
+else
+{
+	<h3>Coordinator Dashboard</h3>
+	<p>Assign jobs, track job statuses, and review submitted reports.</p>
+
+	<h4>Assign New Job</h4>
+	<div>
+		<input @bind="newComplaintID" placeholder="Complaint ID" />
+		<input @bind="newCustomerName" placeholder="Customer Name" />
+		<input @bind="newMobile" placeholder="Mobile" />
+		<input @bind="newAddress" placeholder="Address" />
+		<input @bind="newDistrict" placeholder="District" />
+		<input @bind="newEngineerID" placeholder="Engineer ID" type="number" />
+		<button @onclick="AssignJob">Assign Job</button>
+	</div>
+	@if (!string.IsNullOrEmpty(message))
+	{
+		<p style="color:green">@message</p>
+	}
+
+	<table class="table">
+	<thead>
+		<tr>
+			<th>JobID</th>
+			<th>ComplaintID</th>
+			<th>Customer</th>
+			<th>District</th>
+			<th>EngineerID</th>
+			<th>Status</th>
+			<th>CreatedAt</th>
+		</tr>
+	</thead>
+	<tbody>
+		@if (jobs != null)
+		{
+			foreach (var job in jobs)
+			{
+				<tr>
+					<td>@job.JobID</td>
+					<td>@job.ComplaintID</td>
+					<td>@job.CustomerName</td>
+					<td>@job.District</td>
+					<td>@job.AssignedEngineerID</td>
+					<td>@job.Status</td>
+					<td>@job.CreatedAt.ToString("g")</td>
+				</tr>
+			}
+		}
+	</tbody>
+	</table>
+}
+
+@code {
+	private List<JobInfo>? jobs;
+	private string newComplaintID = "";
+	private string newCustomerName = "";
+	private string newMobile = "";
+	private string newAddress = "";
+	private string newDistrict = "";
+	private int newEngineerID;
+	private string message = "";
+
+	protected override async Task OnInitializedAsync()
+	{
+		jobs = await Http.GetFromJsonAsync<List<JobInfo>>("/api/Jobs");
+	}
+
+	private async Task AssignJob()
+	{
+		var job = new JobInfo
+		{
+			ComplaintID = newComplaintID,
+			CustomerName = newCustomerName,
+			Mobile = newMobile,
+			Address = newAddress,
+			District = newDistrict,
+			AssignedEngineerID = newEngineerID,
+			Status = "Assigned",
+			CreatedAt = DateTime.UtcNow
+		};
+		var response = await Http.PostAsJsonAsync("/api/Jobs", job);
+		if (response.IsSuccessStatusCode)
+		{
+			message = "Job assigned successfully.";
+			jobs = await Http.GetFromJsonAsync<List<JobInfo>>("/api/Jobs");
+			newComplaintID = newCustomerName = newMobile = newAddress = newDistrict = "";
+			newEngineerID = 0;
+		}
+		else
+		{
+			message = "Failed to assign job.";
+		}
+	}
+
+	public class JobInfo
+	{
+	public int JobID { get; set; }
+	public string? ComplaintID { get; set; }
+	public string? CustomerName { get; set; }
+	public string? Mobile { get; set; }
+	public string? Address { get; set; }
+	public string? District { get; set; }
+	public int? AssignedEngineerID { get; set; }
+	public string? Status { get; set; }
+	public DateTime CreatedAt { get; set; }
+	}
+}

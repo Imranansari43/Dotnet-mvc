@@ -1,0 +1,159 @@
+@page "/engineer"
+@inject HttpClient Http
+@inject FrontEnd.Data.AuthState AuthState
+
+@if (!AuthState.IsAuthenticated || AuthState.Role != "Engineer")
+{
+	<h3>Access Denied</h3>
+	<p>You do not have permission to view this page.</p>
+}
+else
+{
+	<h3>Service Engineer Dashboard</h3>
+	<p>View assigned jobs, update job status, and submit service reports.</p>
+
+	<table class="table">
+	<thead>
+		<tr>
+			<th>JobID</th>
+			<th>ComplaintID</th>
+			<th>Customer</th>
+			<th>District</th>
+			<th>Status</th>
+			<th>CreatedAt</th>
+            <th>Actions</th>
+		</tr>
+	</thead>
+	<tbody>
+		@if (jobs != null)
+		{
+			foreach (var job in jobs)
+			{
+				<tr>
+					<td>@job.JobID</td>
+					<td>@job.ComplaintID</td>
+					<td>@job.CustomerName</td>
+					<td>@job.District</td>
+					<td>@job.Status</td>
+					<td>@job.CreatedAt.ToString("g")</td>
+                        <td>
+                            <button @onclick="() => StartUpdate(job.JobID)">Update Status</button>
+                            <button @onclick="() => StartReport(job.JobID)">Submit Report</button>
+                        </td>
+				</tr>
+			}
+		}
+	</tbody>
+	</table>
+}
+
+@if (updatingJobId != null)
+{
+    <div>
+        <h4>Update Status for Job @updatingJobId</h4>
+        <input @bind="newStatus" placeholder="New Status" />
+        <button @onclick="SubmitUpdate">Submit</button>
+        <button @onclick="() => updatingJobId = null">Cancel</button>
+    </div>
+}
+
+@if (reportingJobId != null)
+{
+    <div>
+        <h4>Submit Report for Job @reportingJobId</h4>
+        <input @bind="reportBatteryStatus" placeholder="Battery Status (OK/Rejected)" />
+        <input @bind="reportRemarks" placeholder="Remarks" />
+        <button @onclick="SubmitReport">Submit</button>
+        <button @onclick="() => reportingJobId = null">Cancel</button>
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(message))
+{
+    <p style="color:green">@message</p>
+}
+
+@code {
+	private List<JobInfo>? jobs;
+	private int? updatingJobId;
+	private int? reportingJobId;
+	private string newStatus = "";
+	private string reportRemarks = "";
+	private string reportBatteryStatus = "";
+	private string message = "";
+
+	protected override async Task OnInitializedAsync()
+	{
+		jobs = await Http.GetFromJsonAsync<List<JobInfo>>("/api/Jobs");
+	}
+
+	private void StartUpdate(int jobId)
+	{
+		updatingJobId = jobId;
+		message = "";
+	}
+
+	private async Task SubmitUpdate()
+	{
+		if (updatingJobId != null && !string.IsNullOrWhiteSpace(newStatus))
+		{
+			var job = jobs?.FirstOrDefault(j => j.JobID == updatingJobId);
+			if (job != null)
+			{
+				job.Status = newStatus;
+				await Http.PutAsJsonAsync($"/api/Jobs/{job.JobID}", job);
+				message = "Status updated.";
+				newStatus = "";
+				updatingJobId = null;
+			}
+		}
+	}
+
+	private void StartReport(int jobId)
+	{
+		reportingJobId = jobId;
+		message = "";
+	}
+
+	private async Task SubmitReport()
+	{
+		if (reportingJobId != null && !string.IsNullOrWhiteSpace(reportBatteryStatus))
+		{
+			var report = new ReportInfo
+			{
+				JobID = reportingJobId.Value,
+				EngineerID = 0, // Should be set to logged-in engineer's ID
+				BatteryStatus = reportBatteryStatus,
+				Remarks = reportRemarks,
+				Images = "",
+				ReplacementDetails = ""
+			};
+			await Http.PostAsJsonAsync("/api/Reports", report);
+			message = "Report submitted.";
+			reportBatteryStatus = "";
+			reportRemarks = "";
+			reportingJobId = null;
+		}
+	}
+
+	public class JobInfo
+	{
+		public int JobID { get; set; }
+	public string? ComplaintID { get; set; }
+	public string? CustomerName { get; set; }
+	public string? District { get; set; }
+	public string? Status { get; set; }
+		public DateTime CreatedAt { get; set; }
+	}
+
+	public class ReportInfo
+	{
+		public int ReportID { get; set; }
+		public int JobID { get; set; }
+		public int EngineerID { get; set; }
+	public string? BatteryStatus { get; set; }
+	public string? Remarks { get; set; }
+	public string? Images { get; set; }
+	public string? ReplacementDetails { get; set; }
+	}
+}
